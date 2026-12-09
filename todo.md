@@ -37,3 +37,10 @@ Open points from the 2026-11-26 batch (PR fixing tag parsing, hyphenated dates, 
 
 - [ ] **plan-geo check: day ranges in opening hours.** `dayOfWeek` now matches a day named in the page's language, but a range ("mandag–fredag 9–17", "Mon–Fri") does not back the days inside it, so Tuesday to Thursday read "day not named on the page". Decide whether a range of two day names should count for the days between.
 - [ ] **audit-infra: crt.sh answers HTTP 502 now and then.** The Cert Spotter fallback covers it and the row says which source answered; nothing to change unless the fallback starts failing too.
+
+Open points from the 2026-12-09 recheck of the 2026-11-26 batch, sorted by CONTRIBUTING.md (the eight wrong verdicts are fixed in the PR that adds this list).
+
+- [ ] **audit-privacy: match cookies set before consent against the consent tool's own declaration.** `before.unclassified-cookies` warns "check each against the cookie declaration". Cookie Information (`latest/<domain>/<lang>.js`) and Cookiebot (`cc.js`) publish that declaration; reading it could split declared necessary (pass), declared non-necessary (fail) and undeclared (warn). A new check, one request per site.
+- [ ] **audit-seo: llms.txt wording.** A file with bare `https://… : description` lines reads "lists no links". Say "N URLs, none in the spec's `- [name](url)` list format" instead; the warning itself is right.
+- [ ] **audit-seo: articles whose JSON-LD does not parse.** "Authors on articles" and "Dates on articles" count only pages read as articles, so blog posts with a broken BlogPosting block are left out (`seo.jsonld-parse` already fails them). Also, audit-seo's `visibleDate()` does not read dd-mm-yyyy, which plan-geo has read since 1.7.0. Decide whether to count the broken blocks by their `"@type"` text and to share the date reader.
+

@@ -2,6 +2,17 @@
 
 All notable changes to the `audit-launch` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [2.7.0] - 2026-12-09
+
+### Added
+- `links.sitemap-broken`: a 4xx/5xx URL that only the sitemap lists (no crawled page links to it) has its own row, "Sitemap lists broken URLs", with advice to drop it from the sitemap. It was listed under "Broken internal links" with "Fix the href" before.
+
+### Fixed
+- Core Web Vitals (field): CLS was divided by 100 twice and read 0.0017 for a p75 of 0.17. New `fieldDisplay()` in `lib/lighthouse.mjs`.
+- Charset: a charset in the Content-Type header is a valid declaration; the row no longer warns when only `<meta charset>` is missing.
+- External links: a firewall challenge (412 or 503 with "Just a moment" or a `cf-mitigated` header) refused the checker; it is reported as blocked, not broken. New `challengeOf()` in `lib/crawl.mjs`; `challengeVendor()` knows 412.
+- `lib/html.mjs`: an h1 closed by another heading level (`<h1>…</h2>`) ends there, as browsers parse it.
+
 ## [2.6.1] - 2026-11-26
 
 ### Fixed

@@ -241,3 +241,31 @@ test('withCookieHosts: no extra row when a request already reached the cookie\'s
   const hosts = rows.find((r) => r.id === 'transfer.hosts').data.hosts.map((h) => h.host);
   assert.deepEqual(hosts, parties.map((p) => p.host));
 });
+
+test('analyse: a Consent Mode default set from GTM (not dataLayer) is read from the Google tag or gcs hits', () => {
+  const site = (facts, requests) => ({
+    url: 'https://example.dk/', host: 'example.dk',
+    first: { requests: [req('https://www.googletagmanager.com/gtm.js?id=GTM-1'), ...requests], cookies: [], facts: { consent: [], globals: [], localStorage: [], sessionStorage: [], policyLinks: [], forms: [], ...facts }, banner: { found: true, text: 'Cookies', accept: [BUTTON('Tillad alle')], reject: [BUTTON('Afvis')], settings: [], checked: 0 }, html: '', pages: [] },
+    reject: null, accept: null, policies: [],
+  });
+  const row = (rows) => rows.find((r) => r.id === 'consent.google-consent-mode');
+  const v2 = { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
+  const tag = row(analyse(site({ icsDefaults: v2 }, [])));
+  assert.equal(tag.status, 'pass');
+  assert.match(tag.evidence, /set in the Google tag/);
+  const hits = row(analyse(site({}, [req('https://region1.google-analytics.com/g/collect?v=2&gcs=G100', 'Ping')])));
+  assert.equal(hits.status, 'info', 'a denied default is in effect; its v2 parameters are unknown');
+  assert.match(hits.evidence, /gcs=G100/);
+  assert.equal(row(analyse(site({}, []))).status, 'warn', 'no default anywhere still warns');
+});
+
+test('PATTERNS.save: "Opdater samtykke" (update consent) saves a second layer', () => {
+  const save = new RegExp(PATTERNS.save, 'i');
+  for (const t of ['Opdater samtykke', 'Update consent', 'Einstellungen aktualisieren', 'Gem']) assert.ok(save.test(t), t);
+});
+
+test('classify: VWO is an analytics vendor, its cookies are statistics', () => {
+  assert.equal(classifyHost('dev.visualwebsiteoptimizer.com').vendor, 'VWO');
+  assert.equal(classifyHost('dev.visualwebsiteoptimizer.com').category, 'analytics');
+  assert.equal(classifyCookie({ name: '_vwo_uuid_v2', domain: '.example.dk' }, 'www.example.dk').purpose, 'statistics');
+});

@@ -3,7 +3,7 @@
  * records per-page SEO basics, and a link checker for what the crawl found.
  */
 import { extractLinks, extractMeta, findMixedContent, tokenize } from './html.mjs';
-import { hostOf, pLimit } from './http.mjs';
+import { hostOf, pLimit, challengeVendor } from './http.mjs';
 
 /** Cloudflare's own endpoints (email obfuscation, challenge) are not site links. */
 const SKIP_PATH = /^\/cdn-cgi\//;
@@ -119,10 +119,23 @@ export async function headThenGet(http, url, { timeout = 10000 } = {}) {
 }
 
 /**
+ * A firewall challenge on an outside link (Cloudflare "Just a moment", Vercel checkpoint): the link
+ * works for people, the checker was refused. Read from the headers, or from the first 64 KB of the
+ * page when the status is one a challenge uses (412, 503). -> vendor name or null.
+ */
+export async function challengeOf(http, url, res, { timeout = 10000 } = {}) {
+  if (!res || res.status < 400) return null;
+  const fromHeaders = challengeVendor(res.status, '', res.headers || {});
+  if (fromHeaders || ![412, 503].includes(res.status)) return fromHeaders;
+  const page = await http.get(url, { timeout, redirect: 'follow', maxBytes: 65536 });
+  return challengeVendor(page.status, page.body || '', page.headers || {});
+}
+
+/**
  * checkLinks(http, urls, { concurrency, timeout, max, external })
  *   -> [{ url, status, ok, blocked, error, method }]
  * HEAD first, GET (body discarded) when HEAD fails or answers 4xx/5xx (see headThenGet). For
- * external links a 400/401/403/405/429/999 on the GET is "blocked, verify by hand" rather than broken.
+ * external links a 400/401/403/405/429/999 on the GET, or a firewall challenge (challengeOf), is "blocked, verify by hand" rather than broken.
  */
 export async function checkLinks(http, urls, { concurrency = 6, timeout = 10000, max = 200, external = false } = {}) {
   const limit = pLimit(concurrency);
@@ -130,9 +143,10 @@ export async function checkLinks(http, urls, { concurrency = 6, timeout = 10000,
   return Promise.all(list.map((url) => limit(async () => {
     const { res, method } = await headThenGet(http, url, { timeout });
     // A 400/401/403/405/429/999 on a plain GET is a bot wall (Facebook, LinkedIn, X…), not a dead link.
-    const blocked = external && [400, 401, 403, 405, 429, 999].includes(res.status);
+    const challenge = external && res.status >= 400 ? await challengeOf(http, url, res, { timeout }) : null;
+    const blocked = external && ([400, 401, 403, 405, 429, 999].includes(res.status) || Boolean(challenge));
     const ok = (res.status >= 200 && res.status < 400) || blocked;
-    return { url, status: res.status, ok, blocked, error: res.error || null, method, finalUrl: res.finalUrl };
+    return { url, status: res.status, ok, blocked, error: res.error || null, method, finalUrl: res.finalUrl, ...(challenge ? { challenge } : {}) };
   })));
 }
 

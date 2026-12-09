@@ -2,6 +2,12 @@
 
 All notable changes to the `audit-seo` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [2.9.1] - 2026-12-09
+
+### Fixed
+- Broken external links: a firewall challenge (412 or 503 with "Just a moment" or a `cf-mitigated` header) refused the checker and counts as a bot wall, not a dead link. New `challengeOf()` in `lib/crawl.mjs`; `challengeVendor()` knows 412.
+- `lib/html.mjs` and `lib/content.mjs`: a heading closed by another level (`<h1>…</h2>`) ends there, as browsers parse it. The served h1 was read as empty and the page got "h1 only after JavaScript".
+
 ## [2.9.0] - 2026-11-27
 
 ### Added

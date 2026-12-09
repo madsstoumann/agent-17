@@ -17,6 +17,14 @@ function robotsDirectives(value) {
   return String(value || '').toLowerCase().split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
 }
 
+/** crawl.charset: a <meta charset> or the charset in the Content-Type header both declare it (HTML: either is valid). */
+export function charsetRow(metaCharset, contentType) {
+  if (metaCharset) return result('crawl.charset', /utf-?8/i.test(metaCharset) ? 'pass' : 'info', 'Charset', metaCharset);
+  const header = /;\s*charset\s*=\s*"?([\w-]+)/i.exec(contentType || '')?.[1];
+  if (header) return result('crawl.charset', /utf-?8/i.test(header) ? 'pass' : 'info', 'Charset', `${header} in the Content-Type header, no <meta charset>`);
+  return result('crawl.charset', 'warn', 'Charset', 'no <meta charset> and no charset in the Content-Type header', { fix: 'Declare <meta charset="utf-8"> first in <head> (or send charset=utf-8 in the Content-Type header).' });
+}
+
 export default {
   id: 'crawl',
   title: 'Crawlability & staging leftovers',
@@ -117,7 +125,7 @@ export default {
     else out.push(result('crawl.meta-description', 'pass', 'Meta description', `${desc.length} chars`));
     out.push(meta.lang ? result('crawl.lang', 'pass', 'html lang', `lang="${meta.lang}"`) : result('crawl.lang', 'warn', 'html lang', 'no lang attribute on <html>', { fix: 'Set <html lang="…">; screen readers and translation depend on it.' }));
     out.push(meta.viewport ? result('crawl.viewport', 'pass', 'Viewport meta', meta.viewport) : result('crawl.viewport', 'fail', 'Viewport meta', 'no viewport meta tag', { fix: 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.', blocker: true }));
-    out.push(meta.charset ? result('crawl.charset', /utf-?8/i.test(meta.charset) ? 'pass' : 'info', 'Charset', meta.charset) : result('crawl.charset', 'warn', 'Charset', 'no <meta charset>', { fix: 'Declare <meta charset="utf-8"> first in <head>.' }));
+    out.push(charsetRow(meta.charset, page.headers['content-type']));
     out.push(meta.h1Count === 1 ? result('crawl.h1', 'pass', 'H1', `one h1: "${(meta.h1s?.[0] || '').slice(0, 80)}"`) : meta.h1Count === 0 ? result('crawl.h1', 'warn', 'H1', 'no h1 on the start page', { fix: 'One h1 per page naming the page.' }) : result('crawl.h1', 'info', 'H1', `${meta.h1Count} h1 elements`, { fix: 'One h1 per page is the convention; more is allowed but muddles the outline.' }));
 
     // --- llms.txt (Lighthouse's agentic-browsing category checks it)

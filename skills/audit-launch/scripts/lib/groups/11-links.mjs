@@ -14,6 +14,24 @@ import { isStagingHost } from '../cli.mjs';
 
 const short = (u, n = 70) => (u.length > n ? `${u.slice(0, n)}…` : u);
 
+/**
+ * links.internal-broken and links.sitemap-broken. A 4xx/5xx that no crawled page links to and the
+ * sitemap lists is a sitemap problem (drop it from the sitemap), not a broken href.
+ */
+export function brokenInternalRows(broken, internalLinks, sitemapUrls = []) {
+  const key = (u) => String(u).replace(/\/+$/, '');
+  const inSitemap = new Set(sitemapUrls.map(key));
+  const fromOf = (u) => [...(internalLinks.get(u) || [])];
+  const sitemapOnly = broken.filter((b) => !fromOf(b.url).length && inSitemap.has(key(b.url)));
+  const linked = broken.filter((b) => !sitemapOnly.includes(b));
+  const out = [];
+  out.push(linked.length
+    ? result('links.internal-broken', linked.some((b) => Number(b.status) >= 500) ? 'fail' : 'warn', 'Broken internal links', `${linked.length}: ${linked.slice(0, 5).map((b) => `${b.status} ${short(b.url)}${fromOf(b.url)[0] ? ` ← ${short(fromOf(b.url)[0], 40)}` : ''}`).join('; ')}`, { fix: 'Fix the href or redirect the old URL; each is a dead end for users and crawlers.', data: { broken: linked.map((b) => ({ ...b, from: fromOf(b.url).slice(0, 5) })) } })
+    : result('links.internal-broken', 'pass', 'Broken internal links', `none among ${internalLinks.size} internal links`));
+  if (sitemapOnly.length) out.push(result('links.sitemap-broken', sitemapOnly.some((b) => Number(b.status) >= 500) ? 'fail' : 'warn', 'Sitemap lists broken URLs', `${sitemapOnly.length} sitemap URL${sitemapOnly.length === 1 ? '' : 's'} that no crawled page links to: ${sitemapOnly.slice(0, 5).map((b) => `${b.status} ${short(b.url)}`).join('; ')}`, { fix: 'Remove them from the sitemap, or redirect them if they moved; a sitemap lists only live 200 URLs.', data: { broken: sitemapOnly } }));
+  return out;
+}
+
 export default {
   id: 'links',
   title: 'Links, mixed content, social previews & icons',
@@ -87,9 +105,7 @@ export default {
     const retry = internalChecked.filter((c) => !c.ok && (c.status === 0 || c.status >= 500));
     for (const c of retry) { const r = await http.get(c.url, { redirect: 'follow', maxBytes: 0, timeout: 20000, retry: 0 }); if (r.status >= 200 && r.status < 400) { c.ok = true; c.status = r.status; c.transient = true; } }
     const brokenInternal = [...s4.map((p) => ({ url: p.url, status: p.status })), ...internalChecked.filter((c) => !c.ok).map((c) => ({ url: c.url, status: c.status || c.error }))];
-    out.push(brokenInternal.length
-      ? result('links.internal-broken', brokenInternal.some((b) => Number(b.status) >= 500) ? 'fail' : 'warn', 'Broken internal links', `${brokenInternal.length}: ${brokenInternal.slice(0, 5).map((b) => `${b.status} ${short(b.url)}${from(b.url) ? ` ← ${short(from(b.url), 40)}` : ''}`).join('; ')}`, { fix: 'Fix the href or redirect the old URL; each is a dead end for users and crawlers.', data: { broken: brokenInternal.map((b) => ({ ...b, from: [...(crawl.internalLinks.get(b.url) || [])].slice(0, 5) })) } })
-      : result('links.internal-broken', 'pass', 'Broken internal links', `none among ${crawl.internalLinks.size} internal links`));
+    out.push(...brokenInternalRows(brokenInternal, crawl.internalLinks, sitemap.urls || []));
 
     // --- external links
     const externals = [...crawl.externalLinks.keys()];

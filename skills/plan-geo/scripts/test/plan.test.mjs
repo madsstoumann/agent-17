@@ -1003,3 +1003,10 @@ test('organisation: the header logo is found after a long <head>; an inline svg 
   assert.equal(c.logoSvg, true);
   assert.match(pageDigest(extractPage(small, 'https://www.example.dk/')), /logo an inline <svg> in the header, with no URL/);
 });
+
+test('toMarkdown: a heading closed by another level (<h1>Title</h2>) ends there, as browsers parse it', () => {
+  const md = toMarkdown('<main><h1>Find a clinic</h2><p>Book a hearing test.</p><h2>Prices</h2></main>');
+  assert.match(md, /^# Find a clinic$/m);
+  assert.match(md, /^## Prices$/m);
+  assert.match(md, /^Book a hearing test\.$/m);
+});

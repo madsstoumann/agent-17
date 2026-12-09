@@ -2,6 +2,11 @@
 
 All notable changes to the `audit-eco` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [2.2.6] - 2026-12-09
+
+### Fixed
+- `lib/html.mjs` (shared copy): a heading closed by another level (`<h1>…</h2>`) ends there, as browsers parse it.
+
 ## [2.2.5] - 2026-11-27
 
 ### Changed

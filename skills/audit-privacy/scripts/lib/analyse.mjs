@@ -120,7 +120,7 @@ export function analyse(d) {
   } else {
     out.push(result('consent.banner', anythingNeedingConsent ? 'fail' : 'info', 'Banner on first visit', anythingNeedingConsent ? 'no consent banner found, although the site sets tracking cookies or loads trackers' : 'no consent banner found, and nothing that needs consent was seen', { fix: anythingNeedingConsent ? 'Show a consent banner on the first visit and block non-essential cookies and trackers until the visitor accepts.' : '' }));
   }
-  const gm = googleConsentMode(d, [...firstParties, ...acceptParties]);
+  const gm = googleConsentMode(d, [...firstParties, ...acceptParties], firstParties);
   if (gm) out.push(gm);
 
   // -------------------------------------------------------------- before any choice
@@ -236,17 +236,27 @@ export function analyse(d) {
   return out;
 }
 
-/** Google Consent Mode v2: defaults set before tags, with the two 2024 parameters. */
-function googleConsentMode(d, parties) {
+/**
+ * Google Consent Mode v2: defaults set before tags, with the two 2024 parameters. The default is read
+ * from dataLayer 'consent' commands, else from the Google tag's own state (google_tag_data.ics, set
+ * when a GTM consent template sets it). With neither, Google hits before a choice that carry
+ * gcs=G100 still show a denied default, but not which v2 parameters it has.
+ */
+export function googleConsentMode(d, parties, before = []) {
   const google = parties.some((p) => /Google (Analytics|Ads|Tag Manager)/.test(p.vendor || ''));
   if (!google) return null;
   const cmds = d.first.facts?.consent || [];
-  const def = cmds.find((c) => c.command === 'default');
-  if (!def) return result('consent.google-consent-mode', 'warn', 'Google Consent Mode', 'Google tags are on the site but no consent default was set before them', { fix: 'Set `gtag(\'consent\', \'default\', { ad_storage: \'denied\', analytics_storage: \'denied\', ad_user_data: \'denied\', ad_personalization: \'denied\' })` before GTM loads (most consent tools have a switch for it). Google requires Consent Mode v2 for EEA traffic since March 2024.' });
+  const ics = d.first.facts?.icsDefaults || {};
+  const def = cmds.find((c) => c.command === 'default') || (Object.keys(ics).length ? { command: 'default', state: ics, via: 'tag' } : null);
+  if (!def) {
+    const denied = before.filter((p) => p.deniedHits > 0 && /Google/.test(p.vendor || ''));
+    if (denied.length) return result('consent.google-consent-mode', 'info', 'Google Consent Mode', `a denied default is in effect (${denied.map((p) => p.host).join(', ')} got hits with gcs=G100 before a choice), set outside dataLayer; ad_user_data and ad_personalization could not be read`, { fix: 'Check in GTM\'s preview (Consent tab) that the default also denies ad_user_data and ad_personalization.' });
+    return result('consent.google-consent-mode', 'warn', 'Google Consent Mode', 'Google tags are on the site but no consent default was set before them', { fix: 'Set `gtag(\'consent\', \'default\', { ad_storage: \'denied\', analytics_storage: \'denied\', ad_user_data: \'denied\', ad_personalization: \'denied\' })` before GTM loads (most consent tools have a switch for it). Google requires Consent Mode v2 for EEA traffic since March 2024.' });
+  }
   const s = def.state || {};
   const missing = ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'].filter((k) => !(k in s));
   const granted = Object.entries(s).filter(([k, v]) => v === 'granted' && /storage|ad_/.test(k) && k !== 'security_storage' && k !== 'functionality_storage').map(([k]) => k);
   if (granted.length) return result('consent.google-consent-mode', 'fail', 'Google Consent Mode', `default grants ${granted.join(', ')} before the visitor chose`, { fix: 'Defaults must be denied; only the consent tool\'s update may grant them.' });
   if (missing.length) return result('consent.google-consent-mode', 'warn', 'Google Consent Mode', `default set, but without ${missing.join(', ')}`, { fix: 'Add the missing parameters (Consent Mode v2); without ad_user_data and ad_personalization Google Ads stops building audiences from EEA traffic.' });
-  return result('consent.google-consent-mode', 'pass', 'Google Consent Mode', `v2 default: ${Object.entries(s).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  return result('consent.google-consent-mode', 'pass', 'Google Consent Mode', `v2 default${def.via === 'tag' ? ' (set in the Google tag, e.g. by a GTM consent template)' : ''}: ${Object.entries(s).map(([k, v]) => `${k}=${v}`).join(', ')}`);
 }

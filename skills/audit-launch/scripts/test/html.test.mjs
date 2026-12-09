@@ -255,3 +255,8 @@ test('stripTags / quoteSafe: a ">" inside a quoted attribute value does not end 
   assert.equal(tokenize(safe)[0].attrs.class, '[&>p]:text-inherit m-rich-text');
   assert.equal(quoteSafe('<p class="a">x</p>'), '<p class="a">x</p>');
 });
+
+test('extractMeta: an h1 closed by </h2> ends there, as browsers parse it', () => {
+  const m = extractMeta('<body><h1 class="x">Find a clinic</h2><p>Text</p><h2>Next</h2></body>', 'https://example.dk/');
+  assert.deepEqual(m.h1s, ['Find a clinic']);
+});

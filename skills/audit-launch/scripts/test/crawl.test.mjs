@@ -73,3 +73,20 @@ test('headThenGet: a HEAD 404 that GET answers 200 is not broken (Sitecore image
   assert.equal(link.ok, true);
   assert.equal(link.status, 200);
 });
+
+test('checkLinks: a firewall challenge on an outside link (412 "Just a moment") refused the checker, it is not dead', async () => {
+  const calls = [];
+  const walled = {
+    head: async (url) => ({ url, finalUrl: url, status: 412, headers: {}, contentType: 'text/html', error: null }),
+    get: async (url, o) => { calls.push(o.maxBytes); return { url, finalUrl: url, status: 412, headers: { 'content-type': 'text/html' }, contentType: 'text/html', body: o.maxBytes ? '<title>Just a moment...</title>' : null, error: null }; },
+  };
+  const [link] = await checkLinks(walled, ['https://example.org/review'], { external: true });
+  assert.equal(link.ok, true);
+  assert.equal(link.blocked, true);
+  assert.equal(link.challenge, 'Cloudflare');
+  assert.deepEqual(calls, [0, 65536], 'the page is read only to look for the challenge');
+  const header = { ...walled, get: async (url) => ({ url, finalUrl: url, status: 503, headers: { 'cf-mitigated': 'challenge' }, body: null, error: null }) };
+  assert.equal((await checkLinks(header, ['https://example.org/x'], { external: true }))[0].blocked, true);
+  const gone = { head: async (url) => ({ url, status: 404, headers: {} }), get: async (url) => ({ url, status: 404, headers: {}, body: null }) };
+  assert.equal((await checkLinks(gone, ['https://example.org/gone'], { external: true }))[0].ok, false, 'a plain 404 is still dead');
+});

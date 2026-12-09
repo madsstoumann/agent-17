@@ -67,6 +67,12 @@ export function cwvRating(metric, value) {
 }
 
 /** 'pass' (>= 90) | 'warn' (>= 50) | 'fail' for a 0-100 category score; null for null. */
+/** How a CrUX p75 reads in the report. fieldOf() has already turned PSI's CLS x100 into the score. */
+export function fieldDisplay(metric, p75) {
+  if (p75 == null) return '';
+  return metric === 'CLS' ? String(Math.round(p75 * 100) / 100) : `${p75} ms`;
+}
+
 export function scoreVerdict(score) {
   const s = num(score);
   if (s === null) return null;

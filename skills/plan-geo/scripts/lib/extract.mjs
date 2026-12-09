@@ -67,7 +67,7 @@ function mainHtml(body) {
  */
 export function toMarkdown(html) {
   let s = String(html || '');
-  s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi, (_, n, inner) => `\n\n${'#'.repeat(Number(n))} ${clean(inner)}\n\n`);
+  s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h[1-6]\s*>/gi, (_, n, inner) => `\n\n${'#'.repeat(Number(n))} ${clean(inner)}\n\n`);
   s = s.replace(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi, (_, inner) => {
     const cells = [...inner.matchAll(/<(td|th)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map((c) => clean(c[2]).replace(/\|/g, '/'));
     return cells.length ? `\n| ${cells.join(' | ')} |\n` : '\n';

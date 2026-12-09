@@ -151,7 +151,8 @@ function srcsetUrls(srcset) {
 /** Raw inner HTML from the end of a start token to its closing tag ('' when unclosed). */
 function innerOf(html, token) {
   const from = token.index + token.raw.length;
-  const close = new RegExp(`</${token.tag}\\s*>`, 'ig');
+  // Any heading end tag closes an open heading (HTML parsing): <h1>Title</h2> is an h1 "Title".
+  const close = /^h[1-6]$/i.test(token.tag) ? /<\/h[1-6]\s*>/ig : new RegExp(`</${token.tag}\\s*>`, 'ig');
   close.lastIndex = from;
   const c = close.exec(html);
   return c ? html.slice(from, c.index) : '';
