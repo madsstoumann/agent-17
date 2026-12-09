@@ -100,6 +100,16 @@ export function pageFacts(policyPattern, containerPattern) {
   for (const e of (Array.isArray(window.dataLayer) ? window.dataLayer : [])) {
     if (e && typeof e === 'object' && e[0] === 'consent' && (e[1] === 'default' || e[1] === 'update')) consent.push({ command: e[1], state: e[2] || {} });
   }
+  // A default set from GTM's consent initialisation (a CMP template) never reaches dataLayer as a
+  // 'consent' command; the Google tag keeps it in google_tag_data.ics.entries (default: true = granted).
+  const icsDefaults = {};
+  try {
+    for (const [k, v] of Object.entries(window.google_tag_data?.ics?.entries || {})) {
+      const dv = v && typeof v === 'object' ? v.default : undefined;
+      if (dv === true || dv === 'granted') icsDefaults[k] = 'granted';
+      else if (dv === false || dv === 'denied') icsDefaults[k] = 'denied';
+    }
+  } catch { /* not readable */ }
   const keys = (s) => { try { return Object.keys(s); } catch { return []; } };
   const iframes = [...document.querySelectorAll('iframe')].map((f) => f.src || f.getAttribute('data-src') || '').filter(Boolean).slice(0, 30);
   const links = [];
@@ -116,6 +126,7 @@ export function pageFacts(policyPattern, containerPattern) {
     globals: ['Cookiebot', 'CookieConsent', 'OneTrust', 'Optanon', 'UC_UI', 'CookieInformation', 'Didomi', 'klaro', 'cmplz_banner', 'BorlabsCookie', 'CookieFirst', 'Osano', 'truste', '_sp_', 'getCkyConsent'].filter((g) => typeof window[g] !== 'undefined'),
     gtag: typeof window.gtag === 'function',
     consent,
+    icsDefaults,
     localStorage: keys(window.localStorage),
     sessionStorage: keys(window.sessionStorage),
     iframes,
@@ -131,7 +142,7 @@ export const PATTERNS = {
   // "Allow selection" with only the necessary box ticked: a reject in effect, but not labelled as one.
   selection: String.raw`(tillad (udvalgte|valgte)|accepter (udvalgte|valgte)|allow (selection|selected)|accept (selection|selected)|use selected|gem (valg|mine valg|udvalgte)|save (my )?(choices|selection)|auswahl (erlauben|akzeptieren|speichern)|tillåt urval|godta valgte)`,
   settings: String.raw`(settings|preferences|customi[sz]e|manage|more options|details|indstillinger|tilpas|vis detaljer|læs mere om|administrer|einstellungen|anpassen|paramètres|personnaliser|configurar|inställningar|innstillinger|instellingen)`,
-  save: String.raw`(save|confirm|gem|bekræft|speichern|bestätigen|enregistrer|guardar|spara|lagre|opslaan)`,
+  save: String.raw`(save|confirm|update|gem|bekræft|opdater|speichern|bestätigen|aktualisieren|enregistrer|mettre à jour|guardar|actualizar|spara|uppdatera|lagre|oppdater|opslaan|bijwerken)`,
   container: String.raw`(cookie|consent|gdpr|cmp|privacy|samtykke|onetrust|cybot|usercentrics|didomi|klaro|coi-|cky-|cmplz)`,
 };
 

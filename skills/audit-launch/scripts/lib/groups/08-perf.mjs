@@ -4,7 +4,7 @@
  * behind a fast homepage.
  */
 import { result } from '../registry.mjs';
-import { scoreVerdict, cwvRating } from '../lighthouse.mjs';
+import { scoreVerdict, cwvRating, fieldDisplay } from '../lighthouse.mjs';
 
 const RATING = { pass: 'good', warn: 'needs improvement', fail: 'poor' };
 const fmtScores = (s, { annotateSeo }) => `Perf ${s.scores.performance ?? 'n/a'} · A11y ${s.scores.accessibility ?? 'n/a'} · Best practices ${s.scores.bestPractices ?? 'n/a'} · SEO ${s.scores.seo ?? 'n/a'}${s.seoNoindexAffected ? (annotateSeo ? ' (depressed by noindex — expected on dev; re-run on production)' : ' (page is noindex)') : ''}${s.agentic ? ` · Agentic ${s.agentic.passed}/${s.agentic.total}` : ''}`;
@@ -51,7 +51,7 @@ export default {
     if (m.field) {
       const f = m.field;
       const fm = {};
-      for (const k of ['LCP', 'INP', 'CLS', 'FCP', 'TTFB']) if (f[k]?.p75 != null) fm[k] = { display: `${k === 'CLS' ? f[k].p75 / 100 : `${f[k].p75} ms`}`, rating: f[k].category === 'FAST' ? 'pass' : f[k].category === 'AVERAGE' ? 'warn' : 'fail' };
+      for (const k of ['LCP', 'INP', 'CLS', 'FCP', 'TTFB']) if (f[k]?.p75 != null) fm[k] = { display: fieldDisplay(k, f[k].p75), rating: f[k].category === 'FAST' ? 'pass' : f[k].category === 'AVERAGE' ? 'warn' : 'fail' };
       ctx.scoreboard.cwvField = { metrics: fm, overall: f.overall };
       out.push(result('perf.cwv-field', f.overall === 'FAST' ? 'pass' : f.overall === 'AVERAGE' ? 'warn' : f.overall ? 'fail' : 'info', 'Core Web Vitals (field, CrUX)', Object.entries(fm).map(([k, v]) => `${k} ${v.display} (${RATING[v.rating]})`).join(' · ') + (f.overall ? ` — overall ${f.overall}` : ''), { fix: '' }));
     } else {

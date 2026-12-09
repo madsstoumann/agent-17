@@ -20,7 +20,7 @@ On **dev/staging** (`--env dev|staging`, or guessed from the hostname), findings
 | `crawl.meta-description` | Meta description | none warn; outside 50–160 warn | Unique per page. |
 | `crawl.lang` | `<html lang>` | missing warn | Set it; screen readers depend on it. |
 | `crawl.viewport` | Viewport meta | missing fail | `width=device-width, initial-scale=1`. |
-| `crawl.charset` | Charset declared | missing warn; not UTF-8 info | `<meta charset="utf-8">` first in head. |
+| `crawl.charset` | Charset declared in `<meta charset>` or the Content-Type header | neither warn; not UTF-8 info | `<meta charset="utf-8">` first in head. |
 | `crawl.h1` | H1 count on the start page | 0 warn; > 1 info | One h1. |
 | `crawl.llms-txt` | `/llms.txt` | info only | Optional (llmstxt.org); Lighthouse "Agentic browsing" scores it. |
 | `crawl.staging-refs` | dev/stage hostnames in links, assets, CSP, canonical, og, sitemap. An Umbraco Cloud live host (`example-live.euwest01.umbraco.io`) is the live environment, not staging; its `dev-…` and `stage-…` hosts are. A site whose own domain name is the word (`dev.<tld>`, `www.demo.<tld>`) is a live site, not staging | any → warn *(before production)* | Replace before the staging host disappears. |
@@ -134,7 +134,8 @@ On **dev/staging** (`--env dev|staging`, or guessed from the hostname), findings
 |---|---|---|---|
 | `links.crawl-summary` | Pages fetched, statuses | 5xx fail; 4xx warn | — |
 | `links.internal-broken` | Internal links that do not answer 2xx/3xx | 5xx fail; else warn | Fix or redirect. |
-| `links.external-broken` | External links (HEAD, then GET when HEAD answers nothing or any 4xx/5xx) | broken warn; 403/429/999 = blocked, info | Replace dead links. |
+| `links.sitemap-broken` | Sitemap URLs that no crawled page links to and that answer 4xx/5xx | 5xx fail; else warn | Drop them from the sitemap or redirect. |
+| `links.external-broken` | External links (HEAD, then GET when HEAD answers nothing or any 4xx/5xx) | broken warn; 400/401/403/405/429/999 or a firewall challenge (412/503 "Just a moment", `cf-mitigated`) = blocked, info | Replace dead links. |
 | `links.mixed-content` | `http://` sub-resources on https pages | any fail | https everywhere. |
 | `links.images-alt` | `<img>` without an alt attribute | any warn | alt text or `alt=""`. |
 | `links.images-empty-alt` | Share of images with `alt=""` | > 50 % of ≥ 20 images warn | Real alt text on content images; `alt=""` only for decoration. |

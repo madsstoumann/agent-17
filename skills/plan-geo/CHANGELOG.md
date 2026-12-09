@@ -2,6 +2,11 @@
 
 All notable changes to the `plan-geo` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [1.8.1] - 2026-12-09
+
+### Fixed
+- `lib/html.mjs` and the page extract: a heading closed by another level (`<h1>…</h2>`) ends there, as browsers parse it, instead of running on to the next matching end tag.
+
 ## [1.8.0] - 2026-11-27
 
 ### Added

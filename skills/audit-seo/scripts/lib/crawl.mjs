@@ -12,7 +12,7 @@
 import { extractLinks, extractMeta, nosnippetText, stripTags, tokenize } from './html.mjs';
 import { richOf } from './rich.mjs';
 import { pageSignals } from './content.mjs';
-import { hostOf, pLimit } from './http.mjs';
+import { hostOf, pLimit, challengeVendor } from './http.mjs';
 import { isAllowed } from './robotsmatch.mjs';
 
 const SKIP_PATH = /^\/cdn-cgi\//;
@@ -372,14 +372,28 @@ export async function headThenGet(http, url, { timeout = 10000 } = {}) {
 }
 
 /**
+ * A firewall challenge on an outside link (Cloudflare "Just a moment", Vercel checkpoint): the link
+ * works for people, the checker was refused. Read from the headers, or from the first 64 KB of the
+ * page when the status is one a challenge uses (412, 503). -> vendor name or null.
+ */
+export async function challengeOf(http, url, res, { timeout = 10000 } = {}) {
+  if (!res || res.status < 400) return null;
+  const fromHeaders = challengeVendor(res.status, '', res.headers || {});
+  if (fromHeaders || ![412, 503].includes(res.status)) return fromHeaders;
+  const page = await http.get(url, { timeout, redirect: 'follow', maxBytes: 65536 });
+  return challengeVendor(page.status, page.body || '', page.headers || {});
+}
+
+/**
  * checkExternal(http, urls, { concurrency, timeout }) -> [{ url, status, ok, blocked, error }]
- * headThenGet per link. A 400/401/403/405/429/999 on the GET is a bot wall, not a dead link.
+ * headThenGet per link. A 400/401/403/405/429/999 on the GET, or a firewall challenge (challengeOf), is a bot wall, not a dead link.
  */
 export async function checkExternal(http, urls, { concurrency = 6, timeout = 10000 } = {}) {
   const limit = pLimit(concurrency);
   return Promise.all(urls.map((url) => limit(async () => {
     const res = await headThenGet(http, url, { timeout });
-    const blocked = [400, 401, 403, 405, 429, 999].includes(res.status);
-    return { url, status: res.status, ok: (res.status >= 200 && res.status < 400) || blocked, blocked, error: res.error || null };
+    const challenge = res.status >= 400 ? await challengeOf(http, url, res, { timeout }) : null;
+    const blocked = [400, 401, 403, 405, 429, 999].includes(res.status) || Boolean(challenge);
+    return { url, status: res.status, ok: (res.status >= 200 && res.status < 400) || blocked, blocked, error: res.error || null, ...(challenge ? { challenge } : {}) };
   })));
 }

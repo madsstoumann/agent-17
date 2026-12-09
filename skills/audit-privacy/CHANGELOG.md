@@ -2,6 +2,13 @@
 
 All notable changes to the `audit-privacy` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [2.3.3] - 2026-12-09
+
+### Fixed
+- Google Consent Mode: a default set from GTM's consent initialisation (a consent tool's GTM template) never reaches dataLayer as a `consent` command. It is now read from the Google tag's own state (`google_tag_data.ics`); without that, Google hits with gcs=G100 before a choice show a denied default (info: the v2 parameters could not be read) instead of "no consent default was set".
+- Second layer: a save button labelled "update" ("Opdater samtykke", "aktualisieren", "uppdatera" …) saves the layer as it opened, so reject is reached by clicks instead of the consent tool's API.
+- VWO (visualwebsiteoptimizer.com) is an analytics vendor and its `_vwo_*` / `_vis_opt_*` cookies are statistics.
+
 ## [2.3.2] - 2026-11-10
 
 ### Fixed

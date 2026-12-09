@@ -75,7 +75,7 @@ export function pageSignals(html, jsonLd = []) {
     if (key && t.attrs.content != null && metas[key] == null) metas[key] = t.attrs.content;
   }
 
-  const heads = [...main.matchAll(/<h([2-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi)].map((m) => stripTags(m[2])).filter(Boolean);
+  const heads = [...main.matchAll(/<h([2-6])\b[^>]*>([\s\S]*?)<\/h[1-6]\s*>/gi)].map((m) => stripTags(m[2])).filter(Boolean);
   const questionHeadings = heads.filter((h) => /[?？]\s*$/.test(h)).length;
   const summaries = [...main.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary\s*>/gi)].map((m) => stripTags(m[1])).filter((s) => /[?？]\s*$/.test(s)).length;
   const lists = [...main.matchAll(/<(ul|ol)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].filter((m) => (m[2].match(/<li\b/gi) || []).length >= 2).length;

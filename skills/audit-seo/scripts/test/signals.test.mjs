@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { extractMeta, nosnippetText, stripTags } from '../lib/html.mjs';
 import { pageSignals } from '../lib/content.mjs';
+import { checkExternal } from '../lib/crawl.mjs';
 import { pageRecord, xRobotsDirectives, snippetControl, headerCanonicals, internalLinks } from '../lib/crawl.mjs';
 import { runChecks, jsDrift, jsSignalsRow, HTML_LIMIT } from '../lib/checks.mjs';
 import { parseSitemap, parseSitemapBody, loadSitemaps, SITEMAP_MAX_BYTES } from '../lib/robots.mjs';
@@ -287,4 +288,25 @@ test('a ">" inside a quoted attribute (Tailwind arbitrary variants) leaks into n
   assert.equal(nosnippetText(html), 'Svar');
   assert.equal(stripTags(html), 'Guide Hvad er det? Svar');
   assert.equal(pageSignals(html).questionHeadings, 1);
+});
+
+test('headings: an end tag of another level closes the heading (<h1>Title</h2>), as browsers parse it', () => {
+  const html = '<html><body><main><h1 class="x">Find a clinic</h2><p>Text</p><h2>When are you open?</h3><p>More</p><h2>Prices?</h2></main></body></html>';
+  assert.deepEqual(extractMeta(html, 'https://example.dk/').h1s, ['Find a clinic']);
+  const s = pageSignals(html, []);
+  assert.equal(s.headings, 2);
+  assert.equal(s.questionHeadings, 2, 'the h2 closed by </h3> is read on its own, not swallowed up to the next </h2>');
+});
+
+test('checkExternal: a firewall challenge (412 "Just a moment") refused the checker, it is not dead', async () => {
+  const walled = {
+    head: async (url) => ({ url, status: 412, headers: {} }),
+    get: async (url, o) => ({ url, status: 412, headers: {}, body: o.maxBytes ? '<title>Just a moment...</title>' : null }),
+  };
+  const [r] = await checkExternal(walled, ['https://example.org/review']);
+  assert.equal(r.ok, true);
+  assert.equal(r.blocked, true);
+  assert.equal(r.challenge, 'Cloudflare');
+  const gone = { head: async (url) => ({ url, status: 404, headers: {} }), get: async (url) => ({ url, status: 404, headers: {}, body: null }) };
+  assert.equal((await checkExternal(gone, ['https://example.org/gone']))[0].ok, false);
 });

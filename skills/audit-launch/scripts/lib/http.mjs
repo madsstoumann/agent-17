@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-export const VERSION = '2.6.1';
+export const VERSION = '2.7.0';
 export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 export const AUDIT_HEADER = `audit-launch/${VERSION}`;
 
@@ -177,7 +177,7 @@ export function parseHeaderLines(lines) {
 export function challengeVendor(status, body, headers = {}) {
   if (/challenge|deny/i.test(headers['x-vercel-mitigated'] || '')) return 'Vercel';
   if (/challenge/i.test(headers['cf-mitigated'] || '')) return 'Cloudflare';
-  if (![403, 429, 503].includes(status)) return null;
+  if (![403, 412, 429, 503].includes(status)) return null;
   const b = body || '';
   if (/vercel security checkpoint/i.test(b)) return 'Vercel';
   if (/just a moment|cf-chl|challenge-platform|attention required/i.test(b)) return 'Cloudflare';
