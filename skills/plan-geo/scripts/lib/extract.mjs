@@ -39,6 +39,8 @@ const clean = (s) => decodeEntities(String(s || '').replace(/<[^>]*>/g, ' ')).re
 const resolve = (href, base) => { try { const u = new URL(String(href).trim(), base); return /^https?:$/.test(u.protocol) ? (u.hash = '', u.toString()) : null; } catch { return null; } };
 const countWords = (s) => (s ? s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0);
 
+const SVG = /<svg\b(?:(?!<\/svg\s*>|<\/(?:a|div|span|p|li|td|button|section|article|header|footer|nav|main)\s*>)[\s\S])*<\/svg\s*>/gi;
+
 /**
  * The body without scripts, styles, SVG, templates and comments. A `>` inside a quoted attribute
  * (class="[&>p]:mt-0") is escaped first (quoteSafe), so no attribute text leaks into the content.
@@ -48,7 +50,11 @@ function bodyHtml(html) {
   const body = /<body[^>]*>/i.test(src) ? src.replace(/^[\s\S]*?<body[^>]*>/i, '') : src;
   return body
     .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|svg|noscript|template|iframe)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+    .replace(/<(script|style|noscript|template|iframe)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    // An <svg> left without </svg> (browsers close it at its parent's end) must not swallow the
+    // page up to the next icon's </svg>: an svg ends before its parent's end tag at the latest.
+    .replace(SVG, ' ')
+    .replace(/<\/?svg\b[^>]*>/gi, ' ');
 }
 
 /** Cookie banners and dialogs say nothing about the page (the tools are listed in lib/consent.mjs). */
@@ -228,8 +234,11 @@ const NOT_PAGE_DATE_WORD = /^(?:fra|from|til|to|until|indtil|siden|since|ab|bis|
  * 2023", "News November 5, 2026", "Patch Notes July 24, 2026". Not a list or range of dates, and
  * not a date after "Fra", "Appointed", "Deadline" and the like.
  */
+const READING_TIME = /(?:\b(?:reading time|lesezeit|læsetid|lästid|leestijd|temps de lecture)\s*:?\s*)?\b\d{1,3}\s*(?:min(?:ute)?s?|minutter|minuten|minuter|minuti|minutos)\.?(?:\s+(?:to\s+)?(?:read(?:ing)?(?:\s+time)?|læsning|læsetid|lesezeit|de lecture|lecture|leestijd|lästid|lesetid))?(?![\p{L}])/giu;
+
 function dateline(line) {
-  const t = String(line || '').replace(new RegExp(DATE_MARK, 'g'), '').trim();
+  // A reading time beside the date ("18/09/2024 • 2 min to read", "5 min læsning") is not a label.
+  const t = String(line || '').replace(new RegExp(DATE_MARK, 'g'), '').replace(READING_TIME, ' ').trim();
   if (visibleDates(t).length !== 1) return false;
   const rest = t.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}([./-])\d{1,2}\1\d{4}\b/g, ' ').toLowerCase().split(/[\s,.]+/).filter(Boolean);
   const label = rest.filter((w) => !(/^\d{1,4}(?:st|nd|rd|th|er|e)?$/.test(w) || MONTH.has(w) || WEEKDAYS.has(w) || /^(den|d|de|the|of|le|am|el)$/.test(w)));
@@ -309,6 +318,13 @@ export function leadDateSource(markdown, { today = new Date().toISOString().slic
     }
   };
   if (h1 >= 0) { around(h1 - 1, -1); around(h1 + 1, 1); } else around(0, 1);
+  // A byline between the h1 and the date ("Contributed by Example" then "18/09/2024"): the line
+  // after the byline is next to the h1 as well.
+  for (const i of [...near]) {
+    const t = (lines[i] || '').replace(new RegExp(DATE_MARK, 'g'), '').trim();
+    const j = i > h1 ? i + 1 : i - 1;
+    if (BYLINE_LABEL.test(t) && t.split(/\s+/).length <= 8 && lines[j] && !/^#/.test(lines[j])) { near.add(j); close.add(j); }
+  }
   // In reading order: the first line that shows the page's date by one of the rules wins.
   for (const [i, l] of head) {
     if (/^# /.test(l)) continue;
@@ -367,7 +383,7 @@ export function publishedMeta(html) {
 // Job-title words that end a name in a byline ("Jane Doe Head of Data", "Ole Hansen, Senior Partner").
 const ROLE_WORD = /^(?:head|chief|senior|junior|director|global|principal|manager|partner|ceo|cto|cfo|coo|cmo|vp|svp|evp|vice|president|lead|leder|direktør|chef|professor|lektor|specialist|analyst|editor|redaktør|journalist|founder|co-founder|medstifter|stifter|consultant|konsulent|associate|fellow|researcher|forsker|economist|økonom|strategist|engineer|officer|advisor|rådgiver|team|research|product|marketing|sales|executive|managing|general|group|portfolio|investment|business|head-of)$/i;
 const NAME_WORD = /^(?:\p{Lu}[\p{L}'’.-]*|van|von|de|der|den|la|le|du|da|af)$/u;
-const BYLINE_LABEL = /^(?:(?:intro|text|tekst|words|interview|article|artikel|essay|blog|post|story|historie|foto|photo|photos|video|illustration|indlæg|report|rapport)\s+(?:by|af)|by|af|bidragydere?:?|bidrag(?:\s+af|\s+fra)?:?|skrevet af|written by|authors?:?|forfattere?:?|tekst(?: og foto)?:|text:|von|door|par|por|av|autor(?:en)?:?|auteur:?)\s*/i;
+const BYLINE_LABEL = /^(?:(?:intro|text|tekst|words|interview|article|artikel|essay|blog|post|story|historie|foto|photo|photos|video|illustration|indlæg|report|rapport)\s+(?:by|af)|by|af|bidragydere?:?|bidrag(?:\s+af|\s+fra)?:?|skrevet af|written by|contributed by|authors?:?|forfattere?:?|tekst(?: og foto)?:|text:|von|door|par|por|av|autor(?:en)?:?|auteur:?)\s*/i;
 const AND = /^(?:og|and|und|en|et|y|och|&)$/i;
 
 /** The name a line opens with: two to four capitalised words, ended by a role word, a comma or the line. */

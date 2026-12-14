@@ -1010,3 +1010,22 @@ test('toMarkdown: a heading closed by another level (<h1>Title</h2>) ends there,
   assert.match(md, /^## Prices$/m);
   assert.match(md, /^Book a hearing test\.$/m);
 });
+
+test('extractPage: an <svg> without </svg> does not swallow the address after it; verifyDraft finds the address parts', () => {
+  const html = `<html><body><main><h1>Example Clinic</h1><p>${'We test hearing and fit hearing aids for adults and children in the city. '.repeat(6)}</p>
+    <div class="clinic"><div><a href="https://maps.example.com/?daddr=1"><svg class="icon"><use href="#pin"></use></a></div>
+    <div><span>23 Place Example - 69002 Lyon (Rhône)</span></div>
+    <div><svg class="icon"><use href="#phone"></use></svg><a href="tel:+33100000000">01 00 00 00 00</a></div></div></main></body></html>`;
+  const page = extractPage(html, 'https://www.example.fr/centre/lyon');
+  assert.match(page.text, /23 Place Example - 69002 Lyon \(Rhône\)/);
+  const draft = { '@type': 'MedicalClinic', name: 'Example Clinic', address: { '@type': 'PostalAddress', streetAddress: '23 Place Example', postalCode: '69002', addressLocality: 'Lyon', addressCountry: 'FR' } };
+  assert.deepEqual(verifyDraft(draft, page), []);
+});
+
+test('leadDateSource and bylines: "Contributed by" then a dd/mm/yyyy date line with a reading time under the h1', () => {
+  const md = ['- Home', '- Blog', '# How hearing works', 'Contributed by Example', '18/09/2024 • 2 min to read', 'Hearing is a sense that changes with age, and most people notice it late.'].join('\n');
+  assert.deepEqual(leadDateSource(md, { today: '2026-12-14' }), { date: '2024-09-18', source: 'dateline' });
+  assert.deepEqual(bylines(md), ['Example']);
+  // A reading time alone is no date; a date further down in the text is still not the page's.
+  assert.equal(leadDate(['# Title', '5 min read', 'Text.', 'Text.', 'Text.', 'On 18/09/2024 we opened.'].join('\n'), { today: '2026-12-14' }), null);
+});

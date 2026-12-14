@@ -2,6 +2,16 @@
 
 All notable changes to the `audit-privacy` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [2.4.0] - 2026-12-14
+
+### Added
+- Jurisdiction: the site's country is read from its country-code TLD, else from the region in `<html lang>` ("en-AU"). Outside the EU/EEA/UK the consent, before-consent, reject, accept and transfer rows are measured against the GDPR standard but lowered one step (fail to warning, warning to note), their titles say "(GDPR standard)", and a `consent.jurisdiction` note says why. A site with neither signal (a `.com` with `lang="en"`) is rated as before. Data in `scripts/lib/jurisdiction.json`.
+
+### Fixed
+- First layer: polite declines are a reject button ("Non, merci", "No thanks", "Nej tak", "Nein, danke", "Rifiuta" …), and "Je comprends" / "J'ai compris" an accept button.
+- Fix text uses the site's own terms: the reject label in the page's language ("Tout refuser" on a French page, "Afvis alle" on a Danish one, plain "Reject all" otherwise) and the country's data protection authority (the CNIL for France, Datatilsynet for Denmark …, else "the national data protection authorities"). The Danish cookie order is cited only on Danish sites.
+- Policy link: a link to the page itself (`href="#"` or `javascript:` that reopens the consent banner, named "Cookie …") is no longer read as the policy; the next policy link is.
+
 ## [2.3.3] - 2026-12-09
 
 ### Fixed

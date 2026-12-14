@@ -13,7 +13,7 @@ import { analyse, SECTIONS, THIN_POLICY_WORDS } from './lib/analyse.mjs';
 import { hiddenBlocks, blocksMarkdown } from './lib/rsc.mjs';
 import { countStatuses, prepareRun, finishRun, consoleItems, diffRows, carryOverSections, sectionTables, fixFirst, resultLine, taskCandidates, writeJson, log, GLYPH, result } from './lib/common.mjs';
 
-export const VERSION = '2.3.3';
+export const VERSION = '2.4.0';
 
 const USAGE = `audit-privacy ${VERSION}: GDPR / ePrivacy check of cookies, trackers and the consent banner
 
@@ -109,11 +109,13 @@ export const HIDDEN_MARKER = '[Text from the page\'s Next.js payload: behind acc
  * The privacy policy first, then a cookie policy, by link text and URL. Links on the site's own
  * domain win: a consent banner also links to Google's and other vendors' policies.
  */
-export function pickPolicies(links, siteHost = '') {
+export function pickPolicies(links, siteHost = '', pageUrl = '') {
+  const norm = (u) => { try { const x = new URL(u); return `${x.origin}${x.pathname.replace(/\/$/, '')}${x.search}`; } catch { return ''; } };
+  const self = norm(pageUrl);
   const apex = siteHost.split('.').slice(-2).join('.');
   const own = (l) => { try { const h = new URL(l.href).hostname; return h === apex || h.endsWith(`.${apex}`); } catch { return false; } };
   const isCookie = (l) => { let last = ''; try { last = new URL(l.href).pathname.split('/').filter(Boolean).pop() || ''; } catch { /* keep '' */ } return /cookie/i.test(l.text) || /cookie/i.test(last); };
-  const all = [...new Map(links.filter((l) => /^https?:/.test(l.href)).map((l) => [l.href.split('#')[0], l])).values()];
+  const all = [...new Map(links.filter((l) => /^https?:/.test(l.href) && !(self && norm(l.href) === self)).map((l) => [l.href.split('#')[0], l])).values()];
   const pool = all.some(own) ? all.filter(own) : all;
   return [pool.find((l) => !isCookie(l)), pool.find(isCookie)].filter(Boolean);
 }
@@ -153,7 +155,7 @@ export async function run(args, { dir, browser: given } = {}) {
         try { await p.goto(page, { extraWait: 1500 }); data.first.pages.push({ url: page, requests: p.requests.filter((r) => r.phase === `page:${page}`) }); } catch (e) { errors.push(`page ${page}: ${e.message}`); }
       }
       if (args.policy) {
-        let picked = pickPolicies(facts.policyLinks || [], host);
+        let picked = pickPolicies(facts.policyLinks || [], host, url);
         if (!picked.length) {
           // No link on the start page: look in the sitemap, then at common paths.
           p.mark('policy:find');

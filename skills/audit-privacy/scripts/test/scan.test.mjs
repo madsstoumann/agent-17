@@ -269,3 +269,57 @@ test('classify: VWO is an analytics vendor, its cookies are statistics', () => {
   assert.equal(classifyHost('dev.visualwebsiteoptimizer.com').category, 'analytics');
   assert.equal(classifyCookie({ name: '_vwo_uuid_v2', domain: '.example.dk' }, 'www.example.dk').purpose, 'statistics');
 });
+
+test('banner patterns: "Non, merci" and other polite declines are reject; "Je comprends" is accept', () => {
+  const accept = new RegExp(PATTERNS.accept, 'i');
+  const reject = new RegExp(PATTERNS.reject, 'i');
+  for (const t of ['Non, merci', 'NON MERCI', 'Refuser', 'Tout refuser', 'Continuer sans accepter', 'No thanks', 'Nej tak', 'Nein, danke', 'Rifiuta tutto']) assert.ok(reject.test(t), t);
+  for (const t of ['JE COMPRENDS', "J'accepte"]) assert.ok(accept.test(t) && !reject.test(t), t);
+  for (const t of ['Ja tak', 'Modifier les paramètres']) assert.ok(!reject.test(t), t);
+});
+
+test('pickPolicies: a link back to the page itself (href="#" opening the banner) is not a policy', () => {
+  const pol = pickPolicies([
+    { text: 'Cookie Information', href: 'https://www.example.com/#' },
+    { text: 'Privacy Policy', href: 'https://www.example.com/privacy-policy' },
+  ], 'www.example.com', 'https://www.example.com/');
+  assert.deepEqual(pol.map((p) => p.href), ['https://www.example.com/privacy-policy']);
+});
+
+test('analyse: fix text uses the site\'s reject label and authority; Danish only on a Danish site', () => {
+  const fix = (host, lang) => {
+    const data = structuredClone(BAD);
+    data.host = host; data.url = `https://${host}/`;
+    data.first.facts = { ...data.first.facts, lang };
+    const rows = analyse(data);
+    return { reject: rows.find((r) => r.id === 'consent.reject-first-layer').fix, cookies: rows.find((r) => r.id === 'before.cookies').fix };
+  };
+  const fr = fix('www.example.fr', 'fr-FR');
+  assert.match(fr.reject, /"Tout refuser" \(Reject all\)/);
+  assert.match(fr.reject, /CNIL/);
+  assert.doesNotMatch(`${fr.reject} ${fr.cookies}`, /Afvis|Danish/);
+  const dk = fix('www.example.dk', 'da');
+  assert.match(dk.reject, /"Afvis alle".*Danish Data Protection Agency/);
+  assert.match(dk.cookies, /Danish cookie order/);
+  const unknown = fix('www.example.com', 'en');
+  assert.match(unknown.reject, /^Put a reject button labelled "Reject all" on the first layer.*national data protection authorities/);
+});
+
+test('analyse: outside the EU/EEA/UK the consent rows are the GDPR standard, one step lower', () => {
+  const none = { found: false, accept: [], reject: [], settings: [] };
+  const run = (host, lang) => analyse({ url: `https://${host}/`, host, reject: null, accept: null, policies: [], first: { requests: [req('https://static.hotjar.com/c/hotjar-1.js')], cookies: [{ name: '_hjSessionUser_1', domain: `.${host}` }], facts: { policyLinks: [], lang }, banner: none, pages: [] } });
+  const au = run('www.example.com.au', 'en-AU');
+  const st = status(au);
+  assert.equal(st['consent.jurisdiction'], 'info');
+  assert.equal(st['consent.banner'], 'warn');
+  assert.equal(st['consent.cmp'], 'warn');
+  assert.equal(st['before.trackers'], 'warn');
+  assert.equal(st['policy.privacy'], 'fail', 'a missing privacy policy is not a GDPR-only matter');
+  assert.match(au.find((r) => r.id === 'consent.banner').title, /GDPR standard/);
+  assert.match(au.find((r) => r.id === 'consent.jurisdiction').evidence, /AU from the \.au domain/);
+  // A .com with an AU region in <html lang> reads the same; a .com with plain "en" keeps the GDPR rating.
+  assert.equal(status(run('www.example.com', 'en-AU'))['consent.banner'], 'warn');
+  assert.equal(status(run('www.example.com', 'en'))['consent.banner'], 'fail');
+  assert.equal(status(run('www.example.co.uk', 'en-GB'))['consent.banner'], 'fail');
+  assert.equal(status(run('www.example.fr', 'fr'))['consent.banner'], 'fail');
+});

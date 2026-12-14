@@ -244,7 +244,7 @@ Give it a URL for the site-wide audit, or a local HTML file to check that file's
 |---|---|
 | `--pages N` | Extra pages loaded before consent (default 2). |
 | `--only first,reject,accept` | Which visitors to simulate (default all three). |
-| `--lang L` | Browser language (default `da-DK,da,en`). |
+| `--lang L` | Browser language (default `da-DK,da,en`). The jurisdiction comes from the site (TLD, else `<html lang>`), not from this flag. |
 | `--no-policy` | Do not open the privacy and cookie policy pages. |
 | `--chrome PATH` | Browser to use. |
 

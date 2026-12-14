@@ -1,0 +1,26 @@
+{
+  "_comment": "Where a site's consent rules come from. gdpr: countries where the GDPR and an ePrivacy-style opt-in for cookies apply (EU/EEA and the UK). authorities: the data protection authority named in fix text. rejectLabels: how a plain reject button reads in each language.",
+  "gdpr": ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "LI", "NO", "GB", "EU"],
+  "tldCountry": { "uk": "GB", "eu": "EU" },
+  "authorities": {
+    "AT": "the Austrian Data Protection Authority (DSB)",
+    "BE": "the Belgian Data Protection Authority (APD/GBA)",
+    "DE": "the German data protection authorities (DSK)",
+    "DK": "the Danish Data Protection Agency (Datatilsynet)",
+    "ES": "the Spanish Data Protection Agency (AEPD)",
+    "FI": "the Finnish Data Protection Ombudsman",
+    "FR": "the CNIL",
+    "GB": "the ICO",
+    "IE": "the Irish Data Protection Commission",
+    "IT": "the Garante per la protezione dei dati personali",
+    "NL": "the Dutch Data Protection Authority (AP)",
+    "NO": "the Norwegian Data Protection Authority (Datatilsynet)",
+    "PL": "the Polish Data Protection Authority (UODO)",
+    "SE": "the Swedish Authority for Privacy Protection (IMY)"
+  },
+  "rejectLabels": {
+    "da": "Afvis alle", "de": "Alle ablehnen", "es": "Rechazar todo", "fi": "Hylkää kaikki", "fr": "Tout refuser",
+    "it": "Rifiuta tutto", "nb": "Avvis alle", "nl": "Alles weigeren", "nn": "Avvis alle", "no": "Avvis alle",
+    "pl": "Odrzuć wszystkie", "pt": "Rejeitar tudo", "sv": "Avvisa alla"
+  }
+}
