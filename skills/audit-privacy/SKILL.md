@@ -4,7 +4,7 @@ description: Use when someone wants a GDPR, ePrivacy or cookie compliance check 
 argument-hint: "<url> [--pages N] [--only first,reject,accept] [--lang L] [--header NAME:VALUE] [--out DIR] [--level error|warn|error,warn|all] [--console]"
 allowed-tools: Bash(node:*), Read, Write, Edit, WebFetch
 metadata:
-  version: "2.3.3"
+  version: "2.4.0"
 ---
 
 # Privacy audit
@@ -94,8 +94,8 @@ site) before calling them harmless.
 2. **Read the `policy-*.txt` files** (the policy's own text: banner, header, navigation and footer are left out) and check the privacy policy against GDPR Art. 13: controller
    name and contact (and CVR for Danish companies), DPO if any, purposes with legal basis, recipients
    and processors, transfers to third countries and their safeguard, retention periods, the data
-   subject's rights, the right to withdraw consent, the right to complain to Datatilsynet (or the
-   local authority). Compare the vendors in `accept.inventory` and `transfer.third-countries` with
+   subject's rights, the right to withdraw consent, the right to complain to the site's data protection
+   authority (Datatilsynet in Denmark, the CNIL in France …). Compare the vendors in `accept.inventory` and `transfer.third-countries` with
    what the policy names. A policy page built with Next.js often keeps sections in closed
    accordions whose text is only in the page's script payload; the script adds that text after the
    line `[Text from the page's Next.js payload: …]`. It is part of the policy (a visitor reads it
@@ -113,6 +113,12 @@ Severity, roughly: trackers or tracking cookies before consent, and reject not h
 **high** (they are what Datatilsynet and other EU authorities fine for). A missing first-layer
 reject is high. Consent Mode pings, embeds, Google Fonts and third-country transfers are medium.
 Undeclared or unclassified cookies are low unless they turn out to be trackers.
+
+Jurisdiction: the script reads the site's country from its country-code TLD, else from the region
+in `<html lang>`. Outside the EU/EEA/UK (a `.com.au`, `lang="en-US"`) the consent rows are the GDPR
+standard, not the law: they are lowered one step, titled "(GDPR standard)", and a
+`consent.jurisdiction` note says so. Say that to the user, and that the GDPR applies after all if
+the site targets visitors in the EU. With neither signal the GDPR rating stands.
 
 ## Not here
 

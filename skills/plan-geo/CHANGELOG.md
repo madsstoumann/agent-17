@@ -2,6 +2,13 @@
 
 All notable changes to the `plan-geo` skill. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). See [../README.md](../README.md) for the versioning convention.
 
+## [1.8.2] - 2026-12-14
+
+### Fixed
+- Page text: an `<svg>` icon without `</svg>` (browsers close it at its parent's end) no longer swallows the page up to the next icon's `</svg>`, so an address or phone line after such an icon is on the page and `check` stops reporting its parts as "not on the page".
+- Page date: a date line with a reading time ("18/09/2024 • 2 min to read", "15-06-2021 • 3 min. læst") counts as a date line, also when a byline sits between it and the h1.
+- Bylines: "Contributed by" is a byline label.
+
 ## [1.8.1] - 2026-12-09
 
 ### Fixed

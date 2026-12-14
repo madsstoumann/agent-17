@@ -115,6 +115,10 @@ export function pageFacts(policyPattern, containerPattern) {
   const links = [];
   for (const a of document.querySelectorAll('a[href]')) {
     const t = `${a.innerText || ''} ${a.getAttribute('href') || ''}`.replace(/\s+/g, ' ').trim();
+    // href="#" or javascript: with an onclick (a "cookie settings" link that reopens the banner)
+    // resolves to this page: it is not a policy.
+    const raw = (a.getAttribute('href') || '').trim();
+    if (!raw || raw.startsWith('#') || /^javascript:/i.test(raw) || a.href.split('#')[0] === location.href.split('#')[0]) continue;
     if (policyRe.test(t) && /^https?:/.test(a.href) && !inBanner(a)) links.push({ text: (a.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80), href: a.href });
   }
   const forms = [...document.forms].map((f) => ({ action: f.action || location.href, method: (f.method || 'get').toLowerCase(), personal: Boolean(f.querySelector('input[type="email"], input[name*="mail" i], input[type="tel"], input[name*="phone" i], input[name*="cpr" i]')), prechecked: [...f.querySelectorAll('input[type="checkbox"]')].filter((c) => c.checked && /newsletter|nyhedsbrev|marketing|tilbud|offers|samtykke|consent/i.test(`${c.name} ${c.id} ${(c.closest('label') || c.parentElement || {}).innerText || ''}`)).length })).slice(0, 20);
@@ -137,8 +141,8 @@ export function pageFacts(policyPattern, containerPattern) {
 }
 
 export const PATTERNS = {
-  accept: String.raw`^(accept(er|ere|ér)?( alle| all| all cookies| cookies)?|allow( all)?( cookies)?|agree|i agree|ok(ay)?|got it|forstået|tillad( alle)?( cookies)?|godkend( alle)?|ja,? tak|ja til alle|alle akzeptieren|akzeptieren|zustimmen|alle zulassen|tout accepter|accepter tout|j'accepte|aceptar( todo| todas)?|godta( alle)?|acceptera( alla)?|tillåt alla|alles accepteren|accepteren|accept & close|accept and close|yes,? I agree)\b`,
-  reject: String.raw`(reject|decline|deny|refuse|disagree|only (necessary|essential|required)|(necessary|essential|required) (cookies )?only|use necessary|continue without|afvis|afslå|kun nødvendige|nødvendige cookies|tillad kun|tillad nødvendige|fortsæt uden|ablehnen|nur notwendige|nur essenzielle|tout refuser|refuser|continuer sans|rechazar|avvis|avvisa|neka|endast nödvändiga|kun nødvendige|weigeren|alleen noodzakelijke)`,
+  accept: String.raw`^(accept(er|ere|ér)?( alle| all| all cookies| cookies)?|allow( all)?( cookies)?|agree|i agree|ok(ay)?|got it|forstået|tillad( alle)?( cookies)?|godkend( alle)?|ja,? tak|ja til alle|alle akzeptieren|akzeptieren|zustimmen|alle zulassen|tout accepter|accepter tout|j'accepte|je comprends|j'ai compris|aceptar( todo| todas)?|godta( alle)?|acceptera( alla)?|tillåt alla|alles accepteren|accepteren|accept & close|accept and close|yes,? I agree)\b`,
+  reject: String.raw`(reject|decline|deny|refuse|disagree|only (necessary|essential|required)|(necessary|essential|required) (cookies )?only|use necessary|continue without|afvis|afslå|kun nødvendige|nødvendige cookies|tillad kun|tillad nødvendige|fortsæt uden|ablehnen|nur notwendige|nur essenzielle|tout refuser|refuser|continuer sans|rechazar|avvis|avvisa|neka|endast nödvändiga|kun nødvendige|weigeren|alleen noodzakelijke|non,? merci|no,? thanks|nej,? tak|nein,? danke|nee,? bedankt|nei,? takk|nej,? tack|no,? gracias|no,? grazie|rifiuta)`,
   // "Allow selection" with only the necessary box ticked: a reject in effect, but not labelled as one.
   selection: String.raw`(tillad (udvalgte|valgte)|accepter (udvalgte|valgte)|allow (selection|selected)|accept (selection|selected)|use selected|gem (valg|mine valg|udvalgte)|save (my )?(choices|selection)|auswahl (erlauben|akzeptieren|speichern)|tillåt urval|godta valgte)`,
   settings: String.raw`(settings|preferences|customi[sz]e|manage|more options|details|indstillinger|tilpas|vis detaljer|læs mere om|administrer|einstellungen|anpassen|paramètres|personnaliser|configurar|inställningar|innstillinger|instellingen)`,

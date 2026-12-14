@@ -1,6 +1,7 @@
 // Turns what the three browser scenarios saw into check rows. Pure: takes the collected data,
 // returns results, so it is tested without a browser.
 import { result } from './common.mjs';
+import { jurisdiction, rejectLabel, rateByJurisdiction } from './jurisdiction.mjs';
 import { classifyHost, classifyCookie, needsConsent, siteApex, detectCmp, googleConsentState, CONSENT_CATEGORIES, EEA, ADEQUATE } from './classify.mjs';
 
 export const SECTIONS = [
@@ -101,6 +102,11 @@ export function analyse(d) {
   const acceptCookies = d.accept ? consentCookies(d.accept.cookies, host) : [];
   const cmp = detectCmp({ html: first.html || '', urls: allFirstRequests.map((r) => r.url), globals: first.facts?.globals || [] });
   const b = first.banner || { found: false, accept: [], reject: [], selection: [], settings: [] };
+  const j = jurisdiction({ host, lang: first.facts?.lang });
+  // Fix text in the site's terms: its language's reject label and its own authority, when known.
+  const local = rejectLabel(j.language);
+  const rejectName = local ? `"${local}" (Reject all)` : '"Reject all"';
+  const regulators = j.authority ? `The EDPB cookie banner taskforce and ${j.authority}` : 'The EDPB cookie banner taskforce and the national data protection authorities';
 
   // -------------------------------------------------------------- consent banner
   const anythingNeedingConsent = trackers([...firstParties, ...acceptParties]).length > 0 || [...firstCookies, ...acceptCookies].some((c) => needsConsent(c.purpose));
@@ -112,8 +118,8 @@ export function analyse(d) {
     out.push(b.reject.length
       ? result('consent.reject-first-layer', 'pass', 'Reject on the first layer', `"${b.reject[0].text}" next to "${b.accept[0]?.text || '?'}"`)
       : sel && !b.checked
-        ? result('consent.reject-first-layer', 'warn', 'Reject on the first layer', `no button labelled reject; "${sel.text}" with every optional box unticked works as one`, { fix: 'Label it plainly ("Afvis alle" / "Reject all") or add a reject button; regulators look for a refusal that is as clear as "accept".' })
-        : result('consent.reject-first-layer', 'fail', 'Reject on the first layer', `first layer offers ${[...b.accept, ...(b.selection || []), ...b.settings].map((x) => `"${x.text}"`).join(', ') || 'no buttons'} but no reject`, { fix: 'Put a "Reject all" (Afvis alle) button on the first layer, as easy to use as "Accept all". The EDPB cookie banner taskforce and the Danish Data Protection Agency treat a missing first-layer reject as invalid consent.' }));
+        ? result('consent.reject-first-layer', 'warn', 'Reject on the first layer', `no button labelled reject; "${sel.text}" with every optional box unticked works as one`, { fix: `Label it plainly (${rejectName}) or add a reject button; regulators look for a refusal that is as clear as "accept".` })
+        : result('consent.reject-first-layer', 'fail', 'Reject on the first layer', `first layer offers ${[...b.accept, ...(b.selection || []), ...b.settings].map((x) => `"${x.text}"`).join(', ') || 'no buttons'} but no reject`, { fix: `Put a reject button labelled ${rejectName} on the first layer, as easy to use as "Accept all". ${regulators} treat a missing first-layer reject as invalid consent.` }));
     const parity = buttonParity(b.accept[0], b.reject[0]);
     if (parity) out.push(result('consent.button-parity', parity.length ? 'warn' : 'pass', 'Accept and reject equally prominent', parity.length ? parity.join('; ') : `similar size and style (accept ${b.accept[0].w}×${b.accept[0].h}, reject ${b.reject[0].w}×${b.reject[0].h})`, { fix: parity.length ? 'Give both buttons the same size, weight and colour treatment; a faded reject is a deceptive design pattern (EDPB guidelines 03/2022).' : '' }));
     if (b.checked) out.push(result('consent.prechecked', 'warn', 'Pre-ticked purposes', `${plural(b.checked, 'non-essential option')} switched on before the visitor chose`, { fix: 'Pre-ticked boxes are not consent (CJEU C-673/17 Planet49). Leave every non-necessary category off by default.' }));
@@ -139,7 +145,7 @@ export function analyse(d) {
   if (gtm.length && !real.length) out.push(result('before.tag-manager', 'info', 'Tag manager before consent', `${gtm.map((t) => t.host).join(', ')} loaded, but no tags fired`, { fix: '' }));
   const cBefore = firstCookies.filter((c) => needsConsent(c.purpose));
   out.push(cBefore.length
-    ? result('before.cookies', 'fail', 'Cookies before consent', cookiesText(cBefore), { fix: 'Only strictly necessary cookies may be set before consent (ePrivacy Art. 5(3), Danish cookie order §3). Move these behind the consent tool.', data: { cookies: cBefore } })
+    ? result('before.cookies', 'fail', 'Cookies before consent', cookiesText(cBefore), { fix: `Only strictly necessary cookies may be set before consent (ePrivacy Art. 5(3)${j.country === 'DK' ? ', Danish cookie order §3' : ''}). Move these behind the consent tool.`, data: { cookies: cBefore } })
     : result('before.cookies', 'pass', 'Cookies before consent', firstCookies.length ? `only necessary or preference cookies: ${cookiesText(firstCookies.filter((c) => c.purpose !== 'unclassified')) || 'none'}` : 'no cookies set'));
   const unknownBefore = firstCookies.filter((c) => c.purpose === 'unclassified');
   if (unknownBefore.length) out.push(result('before.unclassified-cookies', 'warn', 'Unrecognised cookies before consent', cookiesText(unknownBefore), { fix: 'Check each against the cookie declaration: if it is not strictly necessary it must wait for consent.', severity: 'low' }));
@@ -233,7 +239,7 @@ export function analyse(d) {
   if (insecure.length) out.push(result('policy.forms', 'fail', 'Forms with personal data', `${insecure.map((f) => f.action).join(', ')} submit over http`, { fix: 'Submit personal data over https only (GDPR Art. 32).' }));
   else if (external.length || pre.length) out.push(result('policy.forms', 'warn', 'Forms with personal data', [external.length ? `submit to ${uniq(external.map((f) => hostOf(f.action))).join(', ')}` : '', pre.length ? `${plural(pre.length, 'form')} with a pre-ticked marketing or newsletter box` : ''].filter(Boolean).join('; '), { fix: pre.length ? 'Marketing consent must be an unticked box the visitor ticks.' : 'Name the processor that receives the form in the privacy policy and have a data processing agreement.' }));
   else if (forms.length) out.push(result('policy.forms', 'pass', 'Forms with personal data', `${plural(forms.length, 'form')} on the start page submit over https to the site itself`));
-  return out;
+  return rateByJurisdiction(out, j);
 }
 
 /**
